@@ -1,0 +1,12 @@
+[Unit]
+Description=Run ZFS InfluxDB collector every 10 seconds
+Documentation=man:systemd.timer(5)
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=10s
+AccuracySec=1s
+Unit=zfs-influx.service
+
+[Install]
+WantedBy=timers.target
