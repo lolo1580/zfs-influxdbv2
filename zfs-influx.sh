@@ -154,6 +154,66 @@ collect_pools() {
 	done
 }
 
+
+collect_io() {
+	if ! have_cmd zpool; then
+		return 0
+	fi
+
+	zpool list -H -o name 2>/dev/null |
+	while IFS= read -r pool; do
+		[ -n "$pool" ] || continue
+		pool_tag=$(escape_tag "$pool")
+
+		zpool iostat -Hp -v "$pool" 1 2 2>/dev/null | awk -v pool="$pool" '
+			NF >= 7 {
+				rows[++n] = $0
+			}
+			END {
+				start = 0
+				seen_pool = 0
+				for (i = 1; i <= n; i++) {
+					split(rows[i], f)
+					if (f[1] == pool) {
+						seen_pool++
+						if (seen_pool == 2) {
+							start = i
+							break
+						}
+					}
+				}
+				if (start == 0) {
+					for (i = 1; i <= n; i++) {
+						split(rows[i], f)
+						if (f[1] == pool) {
+							start = i
+							break
+						}
+					}
+				}
+				for (i = start; i <= n && start > 0; i++) {
+					split(rows[i], f)
+					if (i > start && f[1] == pool) {
+						break
+					}
+					if (f[4] ~ /^[0-9]+$/ && f[5] ~ /^[0-9]+$/ && f[6] ~ /^[0-9]+$/ && f[7] ~ /^[0-9]+$/) {
+						print f[1] "\t" f[4] "\t" f[5] "\t" f[6] "\t" f[7]
+					}
+				}
+			}
+		' |
+		while IFS='	' read -r name read_ops write_ops read_bytes write_bytes; do
+			[ -n "$name" ] || continue
+			if [ "$name" = "$pool" ]; then
+				append_line "zfs_io,host=$HOST_TAG,pool=$pool_tag,target=pool read_ops=$(field_i v "$read_ops" | sed 's/^v=//'),write_ops=$(field_i v "$write_ops" | sed 's/^v=//'),read_bytes_per_sec=$(field_i v "$read_bytes" | sed 's/^v=//'),write_bytes_per_sec=$(field_i v "$write_bytes" | sed 's/^v=//') $TS"
+			else
+				vdev_tag=$(escape_tag "$name")
+				append_line "zfs_io,host=$HOST_TAG,pool=$pool_tag,target=vdev,vdev=$vdev_tag read_ops=$(field_i v "$read_ops" | sed 's/^v=//'),write_ops=$(field_i v "$write_ops" | sed 's/^v=//'),read_bytes_per_sec=$(field_i v "$read_bytes" | sed 's/^v=//'),write_bytes_per_sec=$(field_i v "$write_bytes" | sed 's/^v=//') $TS"
+			fi
+		done
+	done
+}
+
 collect_arc() {
 	arcstats=/proc/spl/kstat/zfs/arcstats
 	[ -r "$arcstats" ] || return 0
@@ -189,6 +249,7 @@ collect_datasets() {
 }
 
 collect_pools
+collect_io
 collect_arc
 collect_datasets
 

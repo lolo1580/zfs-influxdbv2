@@ -6,6 +6,7 @@ Petit collecteur POSIX `sh` pour exporter des métriques ZFS d'un hôte Proxmox 
 
 - Pools ZFS: health numérique, capacity %, fragmentation %, allocated bytes, free bytes.
 - Vdevs: read/write/checksum errors quand `zpool status` expose le tableau.
+- I/O ZFS: read/write bytes par seconde et read/write operations par seconde, par pool et vdev quand `zpool iostat` expose le détail.
 - Scrub: état en tag, code numérique, erreurs, timestamp du dernier scrub quand détectable.
 - ARC: size, c, c_max, hits, misses, hit ratio calculé par le script.
 - Datasets: used, available, referenced, compressratio.
