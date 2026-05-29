@@ -176,6 +176,44 @@ journalctl -u zfs-influx.service -n 50 --no-pager
 
 Si le fichier `/etc/zfs-influx.env` manque, le script sort proprement avec un message explicite.
 
+## Dépannage
+
+Si `sudo /usr/local/sbin/zfs-influx.sh` retourne `command not found` ou si systemd journalise `status=203/EXEC`, le script est absent, non exécutable, ou un répertoire du chemin bloque l'exécution.
+
+Arrêter le timer pendant le diagnostic:
+
+```sh
+sudo systemctl stop zfs-influx.timer
+```
+
+Vérifier le fichier et les permissions du chemin:
+
+```sh
+ls -ld /usr /usr/local /usr/local/sbin
+ls -l /usr/local/sbin/zfs-influx.sh
+file /usr/local/sbin/zfs-influx.sh
+head -n 1 /usr/local/sbin/zfs-influx.sh
+```
+
+Corriger l'installation depuis le répertoire du projet:
+
+```sh
+sudo install -m 0755 zfs-influx.sh /usr/local/sbin/zfs-influx.sh
+sudo chown root:root /usr/local/sbin/zfs-influx.sh
+sudo chmod 0755 /usr/local /usr/local/sbin
+```
+
+Valider puis relancer:
+
+```sh
+sudo sh -n /usr/local/sbin/zfs-influx.sh
+sudo /usr/local/sbin/zfs-influx.sh
+sudo systemctl reset-failed zfs-influx.service
+sudo systemctl start zfs-influx.service
+sudo systemctl start zfs-influx.timer
+journalctl -u zfs-influx.service -n 50 --no-pager
+```
+
 ## Grafana
 
 Importez le dashboard JSON:
