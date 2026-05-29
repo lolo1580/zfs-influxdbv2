@@ -41,6 +41,95 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now zfs-influx.timer
 ```
 
+## Installation manuelle
+
+Si vous préférez créer les fichiers à la main sur le noeud Proxmox VE, utilisez les chemins suivants.
+
+Créer le script:
+
+```sh
+sudo nano /usr/local/sbin/zfs-influx.sh
+sudo chmod 0755 /usr/local/sbin/zfs-influx.sh
+sudo chown root:root /usr/local/sbin/zfs-influx.sh
+```
+
+Copiez le contenu de `zfs-influx.sh` dans ce fichier.
+
+Créer la configuration:
+
+```sh
+sudo nano /etc/zfs-influx.env
+sudo chmod 0600 /etc/zfs-influx.env
+sudo chown root:root /etc/zfs-influx.env
+```
+
+Exemple minimal:
+
+```sh
+INFLUX_URL=http://192.168.30.12:8086
+INFLUX_ORG=homelab
+INFLUX_BUCKET=zfs_pve
+INFLUX_TOKEN=CHANGE_ME
+HOSTNAME=pve
+CURL_TIMEOUT=5
+```
+
+Créer le service systemd:
+
+```sh
+sudo nano /etc/systemd/system/zfs-influx.service
+```
+
+Contenu:
+
+```ini
+[Unit]
+Description=Collect ZFS metrics and write them to InfluxDB v2
+Documentation=man:systemd.service(5)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/zfs-influx.sh
+User=root
+Group=root
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+```
+
+Créer le timer systemd:
+
+```sh
+sudo nano /etc/systemd/system/zfs-influx.timer
+```
+
+Contenu:
+
+```ini
+[Unit]
+Description=Run ZFS InfluxDB collector every 10 seconds
+Documentation=man:systemd.timer(5)
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=10s
+AccuracySec=1s
+Unit=zfs-influx.service
+
+[Install]
+WantedBy=timers.target
+```
+
+Activer le timer:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now zfs-influx.timer
+```
+
 Configuration par défaut:
 
 ```sh
